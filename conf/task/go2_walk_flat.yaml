@@ -1,0 +1,113 @@
+# Go2 flat-terrain joystick walking task
+#
+# This YAML defines the COMPLETE task: observations, rewards, commands,
+# termination, domain randomization. The QuadrupedLocomotionEnv reads this
+# and the robot YAML to construct the training environment.
+
+robot: go2
+
+# ── Environment ────────────────────────────────────────────────────────────
+env:
+  num_envs: 1024
+  max_episode_seconds: 20
+
+# ── Commands ───────────────────────────────────────────────────────────────
+commands:
+  type: velocity
+  ranges:
+    lin_vel_x: [-0.6, 1.0]   # forward/backward (m/s)
+    lin_vel_y: [-0.4, 0.4]   # lateral (m/s)
+    ang_vel_yaw: [-0.8, 0.8] # yaw rate (rad/s)
+  resampling_time: 10  # seconds between command changes
+
+# ── Observation Groups ─────────────────────────────────────────────────────
+# Defines what the actor and critic see. Sources are sensor names from the
+# robot YAML, or computed quantities (phase, command, last_action).
+observation:
+  groups:
+    actor:
+      - source: base_angvel           # gyro, 3D
+        noise_scale: 0.2
+      - source: gravity               # upvector, 3D, negated
+        negate: true
+        noise_scale: 0.05
+      - source: dof_diff              # dof_pos - default_angles, num_dof
+        noise_scale: 0.03
+      - source: dof_vel               # joint velocities, num_dof
+        noise_scale: 0.5
+      - source: last_action           # previous action, num_dof
+      - source: command               # velocity command, 3D
+      - source: feet_phase            # gait phase per foot, num_feet
+    critic:
+      - include: actor                # all actor obs
+      - source: base_linvel           # base linear velocity, 3D
+        noise_scale: 0.1
+
+  noise:
+    level: 0.0  # set > 0 to enable observation noise during training
+
+# ── Rewards ────────────────────────────────────────────────────────────────
+reward:
+  - type: exponential_tracking
+    input: base_linvel
+    target: command
+    indices: [0, 1]       # track xy velocity
+    sigma: 0.25
+    weight: 1.0
+
+  - type: exponential_tracking
+    input: base_angvel
+    target: command
+    indices: [2]          # track yaw rate
+    sigma: 0.25
+    weight: 0.2
+
+  - type: l2_penalty
+    input: base_linvel
+    indices: [2]          # penalize vertical velocity
+    weight: -5.0
+
+  - type: l2_penalty
+    input: base_angvel
+    indices: [0, 1]       # penalize roll/pitch rate
+    weight: -0.1
+
+  - type: threshold_penalty
+    input: base_height
+    min_val: 0.25         # penalize being too low
+    margin: 0.02
+    weight: -100.0
+
+  - type: action_rate
+    weight: -0.005
+
+  - type: l1_penalty
+    input: dof_diff        # penalize deviation from default pose
+    weight: -0.1
+
+  - type: gait_contact
+    weight: 0.24
+
+  - type: swing_height
+    target_height: 0.1
+    sigma: 0.01
+    weight: 4.0
+
+  - type: foot_drag
+    safe_height: 0.05
+    weight: -1.0
+
+  - type: alive
+    weight: 1.0
+
+# ── Domain Randomization ───────────────────────────────────────────────────
+domain_rand:
+  randomize_base_mass: false
+  randomize_com: false
+  randomize_kp: false
+  randomize_kd: false
+  push_robots: false
+  randomize_friction: false
+
+# ── Termination ────────────────────────────────────────────────────────────
+# Uses the robot's termination config (base_height_min from gravity check)

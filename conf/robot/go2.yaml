@@ -1,0 +1,106 @@
+# Go2 quadruped robot definition
+# This YAML defines everything the QuadrupedLocomotionEnv needs to know
+# about the Go2 robot — zero Python code required.
+#
+# Key principle: robot differences are DATA, not CODE.
+
+name: go2
+morphology: quadruped
+
+# ── Model ────────────────────────────────────────────────────────────────
+model:
+  file: robots/go2/scene_flat.xml
+  base_name: base  # root body for kinematics
+
+# ── Physics ───────────────────────────────────────────────────────────────
+physics:
+  sim_dt: 0.01
+  ctrl_dt: 0.02
+  solver_iterations: null  # use MuJoCo default
+
+# ── Degrees of Freedom ────────────────────────────────────────────────────
+dof:
+  count: 12
+  names:
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+  default_angles: [0.0, 0.8, -1.5, 0.0, 0.8, -1.5, 0.0, 1.0, -1.5, 0.0, 1.0, -1.5]
+
+# ── Actuators ─────────────────────────────────────────────────────────────
+actuators:
+  type: position
+  kp: 35.0
+  kd: 0.5
+  action_scale: 0.25
+
+# ── Sensors ───────────────────────────────────────────────────────────────
+# Maps logical sensor names to model-level sensor names in the MJCF file.
+sensors:
+  base_linvel: local_linvel      # velocimeter at IMU
+  base_angvel: gyro              # gyroscope at IMU
+  gravity: upvector              # framezaxis at IMU
+  dof_pos: null                  # read from physics state, not sensor
+  dof_vel: null                  # read from physics state, not sensor
+  feet_force:
+    - FL_foot_contact
+    - FR_foot_contact
+    - RL_foot_contact
+    - RR_foot_contact
+  feet_pos:
+    - FL_pos
+    - FR_pos
+    - RL_pos
+    - RR_pos
+
+# ── Legs ───────────────────────────────────────────────────────────────────
+# Defines which joints belong to which leg, enabling foot position/phase logic.
+legs:
+  - name: FL
+    hip: FL_hip_joint
+    thigh: FL_thigh_joint
+    calf: FL_calf_joint
+    foot_body: FL_foot
+  - name: FR
+    hip: FR_hip_joint
+    thigh: FR_thigh_joint
+    calf: FR_calf_joint
+    foot_body: FR_foot
+  - name: RL
+    hip: RL_hip_joint
+    thigh: RL_thigh_joint
+    calf: RL_calf_joint
+    foot_body: RL_foot
+  - name: RR
+    hip: RR_hip_joint
+    thigh: RR_thigh_joint
+    calf: RR_calf_joint
+    foot_body: RR_foot
+
+# ── Gait ───────────────────────────────────────────────────────────────────
+gait:
+  type: trot  # trot: diagonal pairs move together
+  frequency: 2.0  # Hz
+  phase_offset:
+    FL: 0.0
+    FR: 0.5
+    RL: 0.5
+    RR: 0.0
+
+# ── Initial State ─────────────────────────────────────────────────────────
+init_state:
+  pos: [0.0, 0.0, 0.42]  # x, y, z (base height)
+  keyframe: home
+
+# ── Termination ────────────────────────────────────────────────────────────
+termination:
+  base_height_min: 0.25  # fall detection via gravity projection

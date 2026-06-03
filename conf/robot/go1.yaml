@@ -1,0 +1,113 @@
+# Go1 quadruped robot definition
+# This YAML defines everything the QuadrupedLocomotionEnv needs to know
+# about the Go1 robot — zero Python code required.
+#
+# Key differences from Go2:
+#   - Joint order: FR→FL→RR→RL (Go2: FL→FR→RL→RR)
+#   - Base body name: trunk (Go2: base)
+#   - Default angles differ (0.9 hip, -1.8 calf vs 0.8/-1.5)
+#   - Init height: 0.45 (Go2: 0.42)
+
+name: go1
+morphology: quadruped
+
+# ── Model ────────────────────────────────────────────────────────────────
+model:
+  file: robots/go1/scene_flat.xml
+  base_name: trunk  # Go1 uses "trunk" instead of "base"
+
+# ── Physics ───────────────────────────────────────────────────────────────
+physics:
+  sim_dt: 0.01
+  ctrl_dt: 0.02
+  solver_iterations: null
+
+# ── Degrees of Freedom ────────────────────────────────────────────────────
+# Go1 joint order: FR_hip, FR_thigh, FR_calf, FL_hip, FL_thigh, FL_calf,
+#                  RR_hip, RR_thigh, RR_calf, RL_hip, RL_thigh, RL_calf
+dof:
+  count: 12
+  names:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+  default_angles: [0.0, 0.9, -1.8, 0.0, 0.9, -1.8, 0.0, 1.0, -1.8, 0.0, 1.0, -1.8]
+
+# ── Actuators ─────────────────────────────────────────────────────────────
+actuators:
+  type: position
+  kp: 35.0
+  kd: 0.5
+  action_scale: 0.25
+
+# ── Sensors ───────────────────────────────────────────────────────────────
+# Same sensor naming convention as Go2 — framepos sensors are defined in go1.xml
+sensors:
+  base_linvel: local_linvel
+  base_angvel: gyro
+  gravity: upvector
+  dof_pos: null
+  dof_vel: null
+  feet_force:
+    - FL_foot_contact
+    - FR_foot_contact
+    - RL_foot_contact
+    - RR_foot_contact
+  feet_pos:
+    - FR_pos   # Note: Go1 uses FR_pos (from go1.xml framepos)
+    - FL_pos
+    - RR_pos
+    - RL_pos
+
+# ── Legs ───────────────────────────────────────────────────────────────────
+# Go1 leg order: FR, FL, RR, RL (matches joint order)
+legs:
+  - name: FR
+    hip: FR_hip_joint
+    thigh: FR_thigh_joint
+    calf: FR_calf_joint
+    foot_body: FR
+  - name: FL
+    hip: FL_hip_joint
+    thigh: FL_thigh_joint
+    calf: FL_calf_joint
+    foot_body: FL
+  - name: RR
+    hip: RR_hip_joint
+    thigh: RR_thigh_joint
+    calf: RR_calf_joint
+    foot_body: RR
+  - name: RL
+    hip: RL_hip_joint
+    thigh: RL_thigh_joint
+    calf: RL_calf_joint
+    foot_body: RL
+
+# ── Gait ───────────────────────────────────────────────────────────────────
+# Trot: FR+RL move together (phase 0.0), FL+RR move together (phase 0.5)
+gait:
+  type: trot
+  frequency: 2.0
+  phase_offset:
+    FR: 0.0
+    FL: 0.5
+    RR: 0.5
+    RL: 0.0
+
+# ── Initial State ─────────────────────────────────────────────────────────
+init_state:
+  pos: [0.0, 0.0, 0.45]  # Go1 spawns slightly higher than Go2 (0.45 vs 0.42)
+  keyframe: home
+
+# ── Termination ────────────────────────────────────────────────────────────
+termination:
+  base_height_min: 0.25

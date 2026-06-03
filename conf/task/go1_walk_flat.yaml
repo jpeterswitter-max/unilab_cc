@@ -1,0 +1,106 @@
+# Go1 flat-terrain joystick walking task
+#
+# Note: Same reward/observation structure as go2_walk_flat —
+# only the robot reference changes. This demonstrates the zero-code pattern.
+
+robot: go1
+
+# ── Environment ────────────────────────────────────────────────────────────
+env:
+  num_envs: 1024
+  max_episode_seconds: 20
+
+# ── Commands ───────────────────────────────────────────────────────────────
+commands:
+  type: velocity
+  ranges:
+    lin_vel_x: [-0.6, 1.0]
+    lin_vel_y: [-0.4, 0.4]
+    ang_vel_yaw: [-0.8, 0.8]
+  resampling_time: 10
+
+# ── Observation Groups ─────────────────────────────────────────────────────
+observation:
+  groups:
+    actor:
+      - source: base_angvel
+        noise_scale: 0.2
+      - source: gravity
+        negate: true
+        noise_scale: 0.05
+      - source: dof_diff
+        noise_scale: 0.03
+      - source: dof_vel
+        noise_scale: 0.5
+      - source: last_action
+      - source: command
+      - source: feet_phase
+    critic:
+      - include: actor
+      - source: base_linvel
+        noise_scale: 0.1
+  noise:
+    level: 0.0
+
+# ── Rewards ────────────────────────────────────────────────────────────────
+reward:
+  - type: exponential_tracking
+    input: base_linvel
+    target: command
+    indices: [0, 1]
+    sigma: 0.25
+    weight: 1.0
+
+  - type: exponential_tracking
+    input: base_angvel
+    target: command
+    indices: [2]
+    sigma: 0.25
+    weight: 0.2
+
+  - type: l2_penalty
+    input: base_linvel
+    indices: [2]
+    weight: -5.0
+
+  - type: l2_penalty
+    input: base_angvel
+    indices: [0, 1]
+    weight: -0.1
+
+  - type: threshold_penalty
+    input: base_height
+    min_val: 0.25
+    margin: 0.02
+    weight: -100.0
+
+  - type: action_rate
+    weight: -0.005
+
+  - type: l1_penalty
+    input: dof_diff
+    weight: -0.1
+
+  - type: gait_contact
+    weight: 0.24
+
+  - type: swing_height
+    target_height: 0.1
+    sigma: 0.01
+    weight: 4.0
+
+  - type: foot_drag
+    safe_height: 0.05
+    weight: -1.0
+
+  - type: alive
+    weight: 1.0
+
+# ── Domain Randomization ───────────────────────────────────────────────────
+domain_rand:
+  randomize_base_mass: false
+  randomize_com: false
+  randomize_kp: false
+  randomize_kd: false
+  push_robots: false
+  randomize_friction: false
